@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover">
+<title>Ledger — who gets paid first</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F1A24">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0F1A24;
+    --surface:#16232F;
+    --surface-2:#1E2E3B;
+    --gold:#C9A227;
+    --gold-dim:#8f7420;
+    --teal:#4FA394;
+    --text:#EDEAE0;
+    --text-dim:#8FA0AC;
+    --danger:#C1554D;
+    --border:#28394A;
+    --radius:14px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1200px 600px at 50% -10%, #16283a 0%, var(--bg) 55%);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    padding-bottom:48px;
+  }
+  .wrap{max-width:520px;margin:0 auto;padding:22px 18px 0;}
+
+  header{margin-bottom:22px;}
+  .eyebrow{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--gold);
+    margin-bottom:6px;
+  }
+  h1{
+    font-family:'Fraunces',serif;
+    font-weight:600;
+    font-size:34px;
+    line-height:1.05;
+    margin:0 0 6px;
+    letter-spacing:-.01em;
+  }
+  .sub{color:var(--text-dim); font-size:14px; margin:0;}
+
+  .summary{
+    display:grid;
+    grid-template-columns:1fr 1fr 1fr;
+    gap:1px;
+    background:var(--border);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    overflow:hidden;
+    margin:20px 0 26px;
+  }
+  .summary .cell{background:var(--surface); padding:14px 10px; text-align:center;}
+  .summary .num{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:18px;
+    font-weight:600;
+    color:var(--text);
+  }
+  .summary .num.owed{color:var(--danger);}
+  .summary .num.gold{color:var(--gold);}
+  .summary .lbl{font-size:10.5px; color:var(--text-dim); text-transform:uppercase; letter-spacing:.08em; margin-top:4px;}
+
+  section{margin-bottom:28px;}
+  .section-title{
+    font-family:'Fraunces',serif;
+    font-size:16px;
+    font-weight:600;
+    color:var(--text);
+    margin:0 0 12px;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .section-title .count{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    color:var(--text-dim);
+    font-weight:400;
+  }
+
+  .card{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:16px;
+  }
+
+  /* add creditor form */
+  .row{display:flex; gap:8px;}
+  input, select{
+    background:var(--surface-2);
+    border:1px solid var(--border);
+    color:var(--text);
+    border-radius:10px;
+    padding:11px 12px;
+    font-size:14.5px;
+    font-family:'Inter',sans-serif;
+    width:100%;
+    outline:none;
+  }
+  input::placeholder{color:#5b6b78;}
+  input:focus, select:focus{border-color:var(--gold);}
+  input[type=number]{font-family:'IBM Plex Mono',monospace;}
+  .amt-field{position:relative;}
+  .amt-field span{
+    position:absolute; left:12px; top:50%; transform:translateY(-50%);
+    color:var(--text-dim); font-family:'IBM Plex Mono',monospace; font-size:14px; pointer-events:none;
+  }
+  .amt-field input{padding-left:34px;}
+
+  button{
+    font-family:'Inter',sans-serif;
+    font-weight:600;
+    border:none;
+    border-radius:10px;
+    cursor:pointer;
+    transition:transform .08s ease, opacity .15s ease;
+  }
+  button:active{transform:scale(0.97);}
+  .btn-primary{
+    background:var(--gold);
+    color:#1a1406;
+    padding:11px 16px;
+    font-size:14px;
+    white-space:nowrap;
+  }
+  .btn-primary:disabled{opacity:.4; cursor:not-allowed;}
+  .btn-ghost{
+    background:transparent;
+    border:1px solid var(--border);
+    color:var(--text-dim);
+    padding:10px 14px;
+    font-size:13px;
+  }
+  .btn-teal{background:var(--teal); color:#08211d; padding:12px 16px; font-size:14.5px;}
+  .btn-block{width:100%;}
+
+  /* creditor list */
+  .creditor{
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:14px 16px;
+    margin-bottom:10px;
+    background:var(--surface);
+  }
+  .creditor.settled{opacity:.55;}
+  .creditor-top{display:flex; justify-content:space-between; align-items:baseline; gap:10px;}
+  .creditor-name{font-size:15.5px; font-weight:600;}
+  .creditor-amt{font-family:'IBM Plex Mono',monospace; font-size:15px; color:var(--gold);}
+  .creditor-meta{font-size:11.5px; color:var(--text-dim); margin-top:2px; font-family:'IBM Plex Mono',monospace;}
+  .bar-track{height:5px; background:var(--surface-2); border-radius:4px; margin-top:10px; overflow:hidden;}
+  .bar-fill{height:100%; background:linear-gradient(90deg, var(--teal), var(--gold));}
+  .creditor-actions{display:flex; gap:14px; margin-top:10px;}
+  .creditor-actions button{background:none; border:none; color:var(--text-dim); font-size:12px; padding:0; font-weight:500;}
+  .creditor-actions button:hover{color:var(--text);}
+  .empty{
+    text-align:center; padding:28px 14px; color:var(--text-dim); font-size:13.5px;
+    border:1px dashed var(--border); border-radius:var(--radius);
+  }
+
+  /* strategy segmented control */
+  .segmented{
+    display:flex; background:var(--surface-2); border-radius:10px; padding:3px; gap:3px; margin:14px 0;
+  }
+  .segmented button{
+    flex:1; background:transparent; color:var(--text-dim); padding:9px 6px; font-size:12.5px; border-radius:8px;
+  }
+  .segmented button.active{background:var(--gold); color:#1a1406;}
+  .strategy-desc{font-size:12px; color:var(--text-dim); margin:-4px 0 14px; line-height:1.5;}
+
+  /* receipt */
+  .receipt{
+    background:#F4F1E8;
+    color:#1c1a14;
+    font-family:'IBM Plex Mono',monospace;
+    border-radius:2px;
+    padding:20px 18px 26px;
+    margin-top:16px;
+    position:relative;
+    box-shadow:0 8px 24px rgba(0,0,0,.35);
+  }
+  .receipt::before, .receipt::after{
+    content:"";
+    position:absolute; left:0; right:0; height:10px;
+    background-image:radial-gradient(circle at 8px 5px, var(--bg) 5px, transparent 5.5px);
+    background-size:16px 10px;
+    background-repeat:repeat-x;
+  }
+  .receipt::before{top:-5px;}
+  .receipt::after{bottom:-5px; transform:rotate(180deg);}
+  .receipt h3{
+    font-family:'Fraunces',serif; font-size:16px; text-align:center; margin:0 0 2px; letter-spacing:.02em;
+  }
+  .receipt .rdate{text-align:center; font-size:10.5px; color:#6b6552; margin-bottom:14px;}
+  .rline{
+    display:flex; justify-content:space-between; font-size:13px; padding:5px 0;
+    border-bottom:1px dashed #cfc9b4;
+  }
+  .rline.total{border-bottom:none; border-top:2px solid #1c1a14; margin-top:6px; padding-top:10px; font-weight:600; font-size:14px;}
+  .rline .who{display:flex; flex-direction:column;}
+  .rline .who small{font-size:10px; color:#7a7462; font-weight:400;}
+  .receipt-actions{display:flex; gap:8px; margin-top:16px;}
+
+  /* history */
+  .hist-item{
+    border-left:2px solid var(--border);
+    padding:2px 0 14px 14px;
+    margin-left:4px;
+    position:relative;
+  }
+  .hist-item::before{
+    content:""; position:absolute; left:-5px; top:4px; width:8px; height:8px; border-radius:50%; background:var(--gold);
+  }
+  .hist-date{font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--gold); margin-bottom:3px;}
+  .hist-sum{font-size:13px; color:var(--text-dim);}
+  .hist-lines{font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:var(--text-dim); margin-top:4px; line-height:1.7;}
+
+  .toast{
+    position:fixed; bottom:22px; left:50%; transform:translateX(-50%) translateY(0);
+    background:var(--teal); color:#08211d; padding:10px 18px; border-radius:20px;
+    font-size:13px; font-weight:600; opacity:0; pointer-events:none; transition:opacity .25s ease, transform .25s ease;
+    z-index:50;
+  }
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(-6px);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">Ledger</div>
+    <h1>Who gets paid first.</h1>
+    <p class="sub">Add who you owe, drop in this month's money, and it'll split it for you.</p>
+  </header>
+
+  <div class="summary">
+    <div class="cell"><div class="num owed" id="sumOwed">$0</div><div class="lbl">Owed</div></div>
+    <div class="cell"><div class="num gold" id="sumPaid">$0</div><div class="lbl">Paid so far</div></div>
+    <div class="cell"><div class="num" id="sumCount">0</div><div class="lbl">People</div></div>
+  </div>
+
+  <section>
+    <div class="section-title">Add someone you owe</div>
+    <div class="card">
+      <div class="row">
+        <input type="text" id="newName" placeholder="Name">
+      </div>
+      <div class="row" style="margin-top:8px;">
+        <div class="amt-field" style="flex:1;">
+          <span>Rs</span>
+          <input type="number" id="newAmt" placeholder="Total owed" min="0" step="0.01">
+        </div>
+        <button class="btn-primary" id="addBtn">Add</button>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-title">People <span class="count" id="listCount"></span></div>
+    <div id="creditorList"></div>
+  </section>
+
+  <section>
+    <div class="section-title">This month</div>
+    <div class="card">
+      <label style="font-size:11.5px; color:var(--text-dim); text-transform:uppercase; letter-spacing:.06em;">Income (optional, just for your record)</label>
+      <div class="amt-field" style="margin-top:6px;">
+        <span>Rs</span>
+        <input type="number" id="incomeInput" placeholder="e.g. 80000" min="0" step="0.01">
+      </div>
+
+      <label style="font-size:11.5px; color:var(--text-dim); text-transform:uppercase; letter-spacing:.06em; display:block; margin-top:14px;">Amount to put toward debt</label>
+      <div class="amt-field" style="margin-top:6px;">
+        <span>Rs</span>
+        <input type="number" id="allocInput" placeholder="e.g. 15000" min="0" step="0.01">
+      </div>
+
+      <div class="segmented" id="strategySeg">
+        <button data-strat="avalanche" class="active">Avalanche</button>
+        <button data-strat="snowball">Snowball</button>
+        <button data-strat="proportional">Even split</button>
+      </div>
+      <div class="strategy-desc" id="strategyDesc"></div>
+
+      <button class="btn-teal btn-block" id="suggestBtn">Suggest the split</button>
+
+      <div id="receiptHolder"></div>
+    </div>
+  </section>
+
+  <section id="historySection" style="display:none;">
+    <div class="section-title">History</div>
+    <div class="card" id="historyList"></div>
+  </section>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const STRAT_DESC = {
+  avalanche: "Pays off the biggest debt first. Saves you the most over time.",
+  snowball: "Pays off the smallest debt first. Clears names off your list fastest.",
+  proportional: "Splits your money across everyone, sized to what each is owed."
+};
+
+let state = { creditors: [], history: [], strategy: 'avalanche' };
+let pendingSplit = null;
+let editingId = null;
+
+const fmt = n => 'Rs ' + (Math.round(n * 100) / 100).toLocaleString('en-PK', {minimumFractionDigits: n % 1 === 0 ? 0 : 2, maximumFractionDigits: 2});
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+async function load() {
+  try {
+    const res = await window.storage.get('ledger-data', false);
+    if (res && res.value) {
+      const parsed = JSON.parse(res.value);
+      state = { creditors: parsed.creditors || [], history: parsed.history || [], strategy: parsed.strategy || 'avalanche' };
+    }
+  } catch (e) { /* no data yet */ }
+  document.querySelectorAll('#strategySeg button').forEach(b => {
+    b.classList.toggle('active', b.dataset.strat === state.strategy);
+  });
+  document.getElementById('strategyDesc').textContent = STRAT_DESC[state.strategy];
+  render();
+}
+
+async function save() {
+  try {
+    await window.storage.set('ledger-data', JSON.stringify(state), false);
+  } catch (e) {
+    showToast("Couldn't save — try again");
+  }
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+function render() {
+  const active = state.creditors.filter(c => c.remaining > 0.004);
+  const settled = state.creditors.filter(c => c.remaining <= 0.004);
+  const totalOwed = active.reduce((s, c) => s + c.remaining, 0);
+  const totalPaid = state.creditors.reduce((s, c) => s + (c.total - c.remaining), 0);
+
+  document.getElementById('sumOwed').textContent = fmt(totalOwed);
+  document.getElementById('sumPaid').textContent = fmt(totalPaid);
+  document.getElementById('sumCount').textContent = state.creditors.length;
+  document.getElementById('listCount').textContent = state.creditors.length ? `(${active.length} active)` : '';
+
+  const listEl = document.getElementById('creditorList');
+  if (state.creditors.length === 0) {
+    listEl.innerHTML = `<div class="empty">No one on the list yet. Add the first person above.</div>`;
+  } else {
+    const ordered = [...active, ...settled];
+    listEl.innerHTML = ordered.map(c => {
+      const pct = c.total > 0 ? Math.min(100, ((c.total - c.remaining) / c.total) * 100) : 100;
+      const isSettled = c.remaining <= 0.004;
+      return `
+        <div class="creditor ${isSettled ? 'settled' : ''}">
+          <div class="creditor-top">
+            <div class="creditor-name">${escapeHtml(c.name)}</div>
+            <div class="creditor-amt">${isSettled ? 'Settled' : fmt(c.remaining)}</div>
+          </div>
+          <div class="creditor-meta">${fmt(c.total - c.remaining)} paid of ${fmt(c.total)}</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+          <div class="creditor-actions">
+            <button onclick="editCreditor('${c.id}')">Edit</button>
+            <button onclick="removeCreditor('${c.id}')">Remove</button>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  const histEl = document.getElementById('historyList');
+  const histSection = document.getElementById('historySection');
+  if (state.history.length === 0) {
+    histSection.style.display = 'none';
+  } else {
+    histSection.style.display = 'block';
+    histEl.innerHTML = [...state.history].reverse().map(h => `
+      <div class="hist-item">
+        <div class="hist-date">${h.date}</div>
+        <div class="hist-sum">${fmt(h.allocated)} paid out ${h.income ? '· income ' + fmt(h.income) : ''} · ${h.strategyLabel}</div>
+        <div class="hist-lines">${h.lines.map(l => `${escapeHtml(l.name)} — ${fmt(l.amount)}`).join('<br>')}</div>
+      </div>
+    `).join('');
+  }
+}
+
+function escapeHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+document.getElementById('addBtn').addEventListener('click', async () => {
+  const nameEl = document.getElementById('newName');
+  const amtEl = document.getElementById('newAmt');
+  const name = nameEl.value.trim();
+  const amt = parseFloat(amtEl.value);
+
+  if (!name) { showToast('Enter a name'); return; }
+  if (!amt || amt <= 0) { showToast('Enter an amount'); return; }
+
+  if (editingId) {
+    const c = state.creditors.find(x => x.id === editingId);
+    if (c) {
+      const paidSoFar = c.total - c.remaining;
+      c.name = name;
+      c.total = amt;
+      c.remaining = Math.max(0, amt - paidSoFar);
+    }
+    editingId = null;
+    document.getElementById('addBtn').textContent = 'Add';
+  } else {
+    state.creditors.push({ id: uid(), name, total: amt, remaining: amt });
+  }
+
+  nameEl.value = '';
+  amtEl.value = '';
+  await save();
+  render();
+});
+
+window.editCreditor = function(id) {
+  const c = state.creditors.find(x => x.id === id);
+  if (!c) return;
+  editingId = id;
+  document.getElementById('newName').value = c.name;
+  document.getElementById('newAmt').value = c.total;
+  document.getElementById('addBtn').textContent = 'Save';
+  document.getElementById('newName').scrollIntoView({ behavior: 'smooth', block: 'center' });
+};
+
+window.removeCreditor = async function(id) {
+  state.creditors = state.creditors.filter(x => x.id !== id);
+  await save();
+  render();
+};
+
+document.querySelectorAll('#strategySeg button').forEach(btn => {
+  btn.addEventListener('click', async () => {
+    document.querySelectorAll('#strategySeg button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.strategy = btn.dataset.strat;
+    document.getElementById('strategyDesc').textContent = STRAT_DESC[state.strategy];
+    await save();
+  });
+});
+
+function computeSplit(allocation, strategy) {
+  const active = state.creditors.filter(c => c.remaining > 0.004).map(c => ({ ...c }));
+  if (active.length === 0 || allocation <= 0) return [];
+
+  let pool = allocation;
+  const lines = [];
+
+  if (strategy === 'proportional') {
+    const totalRemaining = active.reduce((s, c) => s + c.remaining, 0);
+    active.forEach(c => {
+      const share = Math.min(c.remaining, (c.remaining / totalRemaining) * allocation);
+      if (share > 0.004) lines.push({ id: c.id, name: c.name, amount: Math.round(share * 100) / 100 });
+    });
+    return lines;
+  }
+
+  const sorted = active.sort((a, b) => strategy === 'avalanche' ? b.remaining - a.remaining : a.remaining - b.remaining);
+  for (const c of sorted) {
+    if (pool <= 0.004) break;
+    const pay = Math.min(c.remaining, pool);
+    lines.push({ id: c.id, name: c.name, amount: Math.round(pay * 100) / 100 });
+    pool -= pay;
+  }
+  return lines;
+}
+
+document.getElementById('suggestBtn').addEventListener('click', () => {
+  const alloc = parseFloat(document.getElementById('allocInput').value);
+  if (!alloc || alloc <= 0) { showToast('Enter an amount to allocate'); return; }
+  if (state.creditors.filter(c => c.remaining > 0.004).length === 0) { showToast('Add someone you owe first'); return; }
+
+  const lines = computeSplit(alloc, state.strategy);
+  const totalSplit = lines.reduce((s, l) => s + l.amount, 0);
+  const leftover = Math.max(0, Math.round((alloc - totalSplit) * 100) / 100);
+  pendingSplit = { allocation: alloc, lines, leftover, strategy: state.strategy };
+
+  const strategyLabel = { avalanche: 'Avalanche', snowball: 'Snowball', proportional: 'Even split' }[state.strategy];
+  const holder = document.getElementById('receiptHolder');
+  holder.innerHTML = `
+    <div class="receipt">
+      <h3>Payment Plan</h3>
+      <div class="rdate">${new Date().toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })} · ${strategyLabel}</div>
+      ${lines.map(l => `
+        <div class="rline">
+          <div class="who">${escapeHtml(l.name)}</div>
+          <div>${fmt(l.amount)}</div>
+        </div>`).join('')}
+      ${leftover > 0 ? `<div class="rline"><div class="who">Unallocated<small>everyone's already paid up</small></div><div>${fmt(leftover)}</div></div>` : ''}
+      <div class="rline total"><div>Total out</div><div>${fmt(totalSplit)}</div></div>
+    </div>
+    <div class="receipt-actions">
+      <button class="btn-primary" style="flex:1;" id="applyBtn">Apply this month</button>
+      <button class="btn-ghost" id="discardBtn">Discard</button>
+    </div>
+  `;
+  document.getElementById('applyBtn').addEventListener('click', applySplit);
+  document.getElementById('discardBtn').addEventListener('click', () => {
+    pendingSplit = null;
+    document.getElementById('receiptHolder').innerHTML = '';
+  });
+  holder.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+});
+
+async function applySplit() {
+  if (!pendingSplit) return;
+  const income = parseFloat(document.getElementById('incomeInput').value) || 0;
+
+  pendingSplit.lines.forEach(l => {
+    const c = state.creditors.find(x => x.id === l.id);
+    if (c) c.remaining = Math.max(0, Math.round((c.remaining - l.amount) * 100) / 100);
+  });
+
+  const strategyLabel = { avalanche: 'Avalanche', snowball: 'Snowball', proportional: 'Even split' }[pendingSplit.strategy];
+  state.history.push({
+    date: new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }),
+    income,
+    allocated: pendingSplit.lines.reduce((s, l) => s + l.amount, 0),
+    strategyLabel,
+    lines: pendingSplit.lines
+  });
+
+  pendingSplit = null;
+  document.getElementById('receiptHolder').innerHTML = '';
+  document.getElementById('allocInput').value = '';
+  document.getElementById('incomeInput').value = '';
+
+  await save();
+  render();
+  showToast('Applied — balances updated');
+}
+
+load();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
